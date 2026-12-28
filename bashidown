@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+set -euo pipefail
+# bashidown — render Markdown to ANSI in pure Bash (port of sashidown's render_ansi).
+BASHIDOWN_HOME=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)
+
+# shellcheck source=lib/common.sh
+source "$BASHIDOWN_HOME/lib/common.sh"
+# shellcheck source=lib/markdown.sh
+source "$BASHIDOWN_HOME/lib/markdown.sh"
+
+print_help() {
+    cat <<'EOF'
+Usage: bashidown [--plain] [file.md ...]
+
+Render Markdown to ANSI escape sequences on the terminal (pure Bash port of
+sashidown's ANSI renderer). Reads stdin when no file is given or file is '-'.
+
+Options:
+  --plain       Attribute-only monochrome theme (no colors)
+  -h, --help    Show this help
+  -V, --version Print version
+EOF
+}
+
+main() {
+    local plain=0
+    local -a files=()
+    while (( $# > 0 )); do
+        case $1 in
+            --plain) plain=1 ;;
+            -h|--help) print_help; exit 0 ;;
+            -V|--version) printf 'bashidown v%s\n' "$SHERMIT_VERSION"; exit 0 ;;
+            --) shift; files+=("$@"); break ;;
+            -) files+=("-") ;;
+            -*) die "unknown option: $1" ;;
+            *) files+=("$1") ;;
+        esac
+        shift
+    done
+
+    local input='' f sep=''
+    if (( ${#files[@]} == 0 )); then
+        input=$(cat)
+    else
+        for f in "${files[@]}"; do
+            input+=$sep
+            sep=$'\n'
+            if [[ $f == '-' ]]; then
+                input+=$(cat)
+            else
+                [[ -f $f ]] || die "file not found: $f"
+                input+=$(cat -- "$f")
+            fi
+        done
+    fi
+
+    if (( plain == 1 )); then
+        markdown_render_ansi_plain "$input"
+    else
+        markdown_render_ansi "$input"
+    fi
+}
+main "$@"

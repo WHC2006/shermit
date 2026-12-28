@@ -1,0 +1,11 @@
+# shermit configuration example
+# Copy to ~/.config/shermit/shermit.conf
+# Prefer DEEPSEEK_API_KEY in your environment over ApiKey here.
+
+# ApiKey = sk-...
+# ApiBase = https://api.deepseek.com/v1
+# Model = deepseek-flash
+# Approval = yolo
+# MaxSteps = 30
+# Thinking = false
+# Markdown = true

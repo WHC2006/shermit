@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+set -euo pipefail
+# shermit — a tiny pure-Bash coding agent for DeepSeek (hermit's loop, miaur's style).
+SHERMIT_HOME=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)
+
+# shellcheck source=lib/common.sh
+source "$SHERMIT_HOME/lib/common.sh"
+# shellcheck source=lib/config.sh
+source "$SHERMIT_HOME/lib/config.sh"
+# shellcheck source=lib/cli.sh
+source "$SHERMIT_HOME/lib/cli.sh"
+# shellcheck source=lib/prompt.sh
+source "$SHERMIT_HOME/lib/prompt.sh"
+# shellcheck source=lib/tools.sh
+source "$SHERMIT_HOME/lib/tools.sh"
+# shellcheck source=lib/approval.sh
+source "$SHERMIT_HOME/lib/approval.sh"
+# shellcheck source=lib/session.sh
+source "$SHERMIT_HOME/lib/session.sh"
+# shellcheck source=lib/llm.sh
+source "$SHERMIT_HOME/lib/llm.sh"
+# shellcheck source=lib/markdown.sh
+source "$SHERMIT_HOME/lib/markdown.sh"
+# shellcheck source=lib/agent.sh
+source "$SHERMIT_HOME/lib/agent.sh"
+# shellcheck source=lib/repl.sh
+source "$SHERMIT_HOME/lib/repl.sh"
+
+main() {
+    config_load_file
+    config_apply_env
+    parse_args "$@"
+
+    case $SHERMIT_APPROVAL in
+        ask|auto|yolo) ;;
+        *) die "invalid approval mode: $SHERMIT_APPROVAL (expected ask|auto|yolo)" ;;
+    esac
+    [[ $SHERMIT_MAX_STEPS =~ ^[1-9][0-9]*$ ]] || die "max-steps must be a positive integer"
+
+    local ws=${SHERMIT_WORKSPACE:-$PWD}
+    [[ -d $ws ]] || die "workspace directory not found: $ws"
+    SHERMIT_WORKSPACE=$(cd "$ws" && pwd -P)
+
+    need_cmd curl jq realpath timeout find
+
+    if [[ -z $SHERMIT_API_KEY ]]; then
+        die "API key missing: export DEEPSEEK_API_KEY=... or set ApiKey in $(config_file_path)"
+    fi
+
+    session_init
+    build_system_prompt
+
+    if [[ -n $PROMPT_TEXT ]]; then
+        if run_turn "$PROMPT_TEXT"; then
+            printf '%s\n' "$AGENT_LAST_REPLY"
+        else
+            exit 1
+        fi
+    else
+        run_repl
+    fi
+}
+main "$@"
