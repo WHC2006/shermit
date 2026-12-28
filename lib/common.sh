@@ -46,16 +46,21 @@ resolve_curl() {
     printf '%s\n' "${SHERMIT_CURL:-curl}"
 }
 
-# Prompt [y/N] (default No). Reads /dev/tty when available, otherwise stdin.
-# EOF or non-yes input returns 1.
+# Prompt [y/N] (default No). Always reads from stdin so redirections such as
+# </dev/null or pipes are respected (never opens /dev/tty behind the caller).
+# Non-tty stdin gets a bounded timeout (SHERMIT_CONFIRM_TIMEOUT seconds, default
+# 5; 0 disables) so an open-but-silent pipe cannot hang a headless run forever.
+# EOF, timeout, or non-yes input returns 1.
 confirm_ask() {
     local prompt=${1:-Continue?} ans=''
-    if [[ -t 0 ]]; then
-        if ! read -r -p "$prompt [y/N] " ans; then return 1; fi
-    elif { true < /dev/tty; } 2>/dev/null; then
-        if ! read -r -p "$prompt [y/N] " ans </dev/tty; then return 1; fi
-    else
-        if ! read -r -p "$prompt [y/N] " ans; then return 1; fi
+    local -a t_args=()
+    if [[ ! -t 0 ]]; then
+        local t=${SHERMIT_CONFIRM_TIMEOUT:-5}
+        [[ $t =~ ^[0-9]+$ ]] || t=5
+        if (( t > 0 )); then t_args=(-t "$t"); fi
+    fi
+    if ! read -r "${t_args[@]}" -p "$prompt [y/N] " ans; then
+        return 1
     fi
     case ${ans,,} in
         y|yes) return 0 ;;

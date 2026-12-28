@@ -54,6 +54,18 @@ config_load_file "$TMP/evil.conf"
 [[ ! -e $TMP/pwned.conf ]] || fail "config file was executed!"
 pass "config not executed"
 
+# '#' inside keys/values is preserved unless separated by whitespace (inline comment).
+cat > "$TMP/hash.conf" <<'EOF'
+ApiKey = abc#def
+ApiBase = "https://example.com/#frag" # comment after quoted value
+Model = foo-model # trailing inline comment
+EOF
+config_load_file "$TMP/hash.conf"
+[[ $SHERMIT_API_KEY == 'abc#def' ]] || fail "unquoted # in ApiKey was truncated: $SHERMIT_API_KEY"
+[[ $SHERMIT_API_BASE == 'https://example.com/#frag' ]] || fail "quoted # in ApiBase lost: $SHERMIT_API_BASE"
+[[ $SHERMIT_MODEL == foo-model ]] || fail "unquoted inline comment not stripped: $SHERMIT_MODEL"
+pass "config '#' value handling"
+
 # Precedence: defaults < file < env < CLI.
 DEEPSEEK_API_KEY=env-key SHERMIT_MODEL=env-model bash -c '
     set -euo pipefail
@@ -159,6 +171,15 @@ approval_check run_shell '{"cmd":"touch nope.txt"}' || fail "yolo should approve
 SHERMIT_APPROVAL=ask
 approval_check read_file '{"path":"a.txt"}' || fail "READ should never ask"
 pass "approval rules"
+# Non-tty confirm_ask with < /dev/null must return immediately without touching /dev/tty.
+if timeout 2 bash -c 'source "'"$ROOT"'/lib/common.sh"; confirm_ask test < /dev/null'; then
+    fail "confirm_ask with </dev/null should deny"
+fi
+# Silent pipe (writer open but silent) times out via SHERMIT_CONFIRM_TIMEOUT instead of hanging.
+if SHERMIT_CONFIRM_TIMEOUT=1 timeout 3 bash -c 'source "'"$ROOT"'/lib/common.sh"; { sleep 2; } | confirm_ask pipe-test'; then
+    fail "confirm_ask on silent pipe should time out with deny"
+fi
+pass "confirm_ask non-tty EOF and pipe timeout"
 
 # --- 5. Session & undo ---
 session_new

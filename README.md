@@ -102,7 +102,13 @@ Sessions are stored as JSONL under `<workspace>/.agent/sessions/`.
 
 Optional config file: `~/.config/shermit/shermit.conf` (see
 `config/shermit.conf.example`). Parsed line-by-line (`Key = Value`), never
-sourced as shell code. Precedence: defaults < config file < environment variables < CLI flags.
+sourced as shell code. Full-line `#` comments and whitespace-separated inline `#`
+comments are supported (`ApiKey = abc#def` keeps the `#`; quotes also protect `#`).
+Precedence: defaults < config file < environment variables < CLI flags.
+
+Approval prompts always read stdin (so `< /dev/null` and pipes are respected and
+never secretly read `/dev/tty`). Non-tty stdin times out after 5s by default; set
+`SHERMIT_CONFIRM_TIMEOUT` to change or disable (0) that bound.
 
 | Key | Default | Environment variable |
 |---|---|---|

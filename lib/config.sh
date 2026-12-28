@@ -38,13 +38,21 @@ config_load_file() {
     [[ -f $conf ]] || return 0
     local line key val
     while IFS= read -r line || [[ -n $line ]]; do
-        line=${line%%#*}
-        line=$(_trim "$line")
-        [[ -n $line && $line == *=* ]] || continue
+        line=$(_trim "${line%$'\r'}")
+        # Full-line comments and blank lines skipped; '#' inside values preserved.
+        [[ -n $line && $line != \#* && $line == *=* ]] || continue
         key=$(_trim "${line%%=*}")
         val=$(_trim "${line#*=}")
-        if [[ $val == \"*\" && ${#val} -ge 2 ]]; then val=${val:1:${#val}-2}
-        elif [[ $val == \'*\' && ${#val} -ge 2 ]]; then val=${val:1:${#val}-2}
+        local rest
+        if [[ $val == \"* ]]; then
+            rest=${val#\"}
+            val=${rest%%\"*}
+        elif [[ $val == \'* ]]; then
+            rest=${val#\'}
+            val=${rest%%\'*}
+        else
+            # Unquoted value: inline comment only when '#' follows whitespace.
+            val=$(_trim "${val%%[[:space:]]#*}")
         fi
         case $key in
             ApiKey)   SHERMIT_API_KEY=$val ;;
